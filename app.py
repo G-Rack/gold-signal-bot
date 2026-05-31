@@ -7,7 +7,6 @@ from openai import OpenAI
 load_dotenv()
 
 app = Flask(__name__)
-
 client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
 
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
@@ -23,24 +22,71 @@ def send_telegram(message):
 
 def ask_chatgpt(trade_data):
     prompt = f"""
-You are a professional XAUUSD trade filter.
+You are a professional XAUUSD short-term scalp trading analyst.
 
-Only approve A or A+ trades.
+Rate this trade using this exact scoring system:
 
-Rules:
-- Trade must be during London or New York session.
-- Risk reward must be at least 1.5.
-- Trend should align with direction.
-- VWAP should support the direction.
-- Reject weak or unclear setups.
+Liquidity Sweep = 2 points
+Market Structure Shift after sweep = 2 points
+VWAP Alignment = 2 points
+Trend Alignment = 2 points
+LuxAlgo Confirmation+ = 1.5 points
+Volume Spike = 1.5 points
+London/New York Session = 1 point
+Risk Reward above 1.5 = 1 point
+Strong Momentum Candle = 1 point
+Not Overextended from VWAP = 1 point
+Distance to Major Support/Resistance = +1 point if clear room, -1 point if too close to obstacle
 
-Trade Data:
+Maximum score is 16.
+
+Rating conversion:
+A+ = 14.5 to 16
+A = 13 to 14.4
+A- = 11.5 to 12.9
+B+ = 10 to 11.4
+B- = 8 to 9.9
+Reject = below 8
+
+Decision rules:
+A+, A, A- = SEND
+B+ = WATCH
+B- = WEAK WATCH
+Reject = REJECT
+
+Important:
+If a field is missing or unknown, give 0 points for that field.
+Do not assume positive confirmation if the data is missing.
+For distance to support/resistance, penalize the trade if TP is too close to a major level or if entry is directly into support/resistance.
+
+Trade data:
 {trade_data}
 
 Return exactly this format:
 
+🚨 XAUUSD SCALP ANALYSIS
+
 Rating:
+Score:
 Decision:
+
+Direction:
+Entry:
+Stop Loss:
+Take Profit 1:
+Take Profit 2:
+
+Liquidity Sweep:
+Market Structure Shift:
+Volume Spike:
+VWAP Alignment:
+Trend Alignment:
+Session:
+Risk Reward:
+Momentum Candle:
+VWAP Overextension:
+Distance to Support/Resistance:
+
 Reason:
 """
 
@@ -61,13 +107,8 @@ def webhook():
 
     gpt_result = ask_chatgpt(data)
 
-    if "APPROVE" in gpt_result.upper():
-        message = f"""
-🚨 AI APPROVED SIGNAL
-
-{gpt_result}
-"""
-        send_telegram(message)
+    if "Decision: SEND" in gpt_result:
+        send_telegram(gpt_result)
 
     return jsonify({
         "status": "success",
